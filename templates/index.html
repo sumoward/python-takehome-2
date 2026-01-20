@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Play Tic-Tac-Toe{% endblock %}
+
+{% block content %}
+<div class="hero">
+    <h2>Welcome to Tic-Tac-Toe!</h2>
+    <p>Play against the computer at different difficulty levels</p>
+</div>
+
+<div class="scoreboard-container" id="scoreboard">
+    <h3>🏆 Your Scoreboard</h3>
+    <div class="scoreboard-stats">
+        <div class="stat-card">
+            <div class="stat-value" id="stat-wins">0</div>
+            <div class="stat-label">Wins</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="stat-losses">0</div>
+            <div class="stat-label">Losses</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="stat-draws">0</div>
+            <div class="stat-label">Draws</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="stat-winrate">0%</div>
+            <div class="stat-label">Win Rate</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Load scoreboard on page load
+    async function loadScoreboard() {
+        try {
+            const response = await fetch('/api/games/scoreboard');
+            const data = await response.json();
+
+            document.getElementById('stat-wins').textContent = data.wins;
+            document.getElementById('stat-losses').textContent = data.losses;
+            document.getElementById('stat-draws').textContent = data.draws;
+            document.getElementById('stat-winrate').textContent =
+                (data.win_rate * 100).toFixed(1) + '%';
+        } catch (error) {
+            console.error('Failed to load scoreboard:', error);
+        }
+    }
+
+    loadScoreboard();
+</script>
+
+<div class="game-setup">
+    <h3>Start a New Game</h3>
+    <form action="/play" method="get" class="difficulty-form">
+        <div class="form-group">
+            <label for="difficulty">Choose Difficulty:</label>
+            <select name="difficulty" id="difficulty" class="difficulty-select">
+                <option value="easy">🟢 Easy - Random moves</option>
+                <option value="normal" selected>🟡 Normal - Strategic play</option>
+                <option value="hard">🔴 Hard - Unbeatable (Minimax)</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">Start Game</button>
+    </form>
+</div>
+
+<div class="features">
+    <h3>Features</h3>
+    <div class="feature-grid">
+        <div class="feature-card">
+            <h4>🎯 Three Difficulty Levels</h4>
+            <p>From beginner-friendly to expert challenge</p>
+        </div>
+        <div class="feature-card">
+            <h4>📊 Game History</h4>
+            <p>Track all your games and moves</p>
+        </div>
+        <div class="feature-card">
+            <h4>⚡ Fast & Responsive</h4>
+            <p>Built with modern FastAPI technology</p>
+        </div>
+        <div class="feature-card">
+            <h4>🎨 Clean Interface</h4>
+            <p>Simple and intuitive design</p>
+        </div>
+    </div>
+</div>
+
+<div class="how-to-play">
+    <h3>How to Play</h3>
+    <ol>
+        <li>Select your difficulty level</li>
+        <li>Click on any cell to make your move (you're X)</li>
+        <li>Computer responds automatically (O)</li>
+        <li>Get three in a row to win!</li>
+    </ol>
+</div>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}All Games - Tic-Tac-Toe{% endblock %}
+
+{% block content %}
+<div class="games-list-container">
+    <h2>Game History</h2>
+    <p>All games played, chronologically ordered</p>
+
+    {% if games %}
+        <div class="games-table">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Game ID</th>
+                        <th>Status</th>
+                        <th>Winner</th>
+                        <th>Created</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for game in games %}
+                    <tr>
+                        <td><code>{{ game.id[:8] }}...</code></td>
+                        <td>
+                            <span class="status-badge status-{{ game.status.value.replace('_', '-') }}">
+                                {{ game.status.value.replace('_', ' ').title() }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if game.winner %}
+                                <span class="winner-badge">{{ game.winner }}</span>
+                            {% else %}
+                                <span class="no-winner">-</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ game.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            <a href="/api/games/{{ game.id }}/moves" class="btn-sm btn-info">View Moves</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="empty-state">
+            <p>No games played yet!</p>
+            <a href="/" class="btn btn-primary">Start Your First Game</a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

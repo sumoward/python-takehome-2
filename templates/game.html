@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+
+{% block title %}Play - Tic-Tac-Toe{% endblock %}
+
+{% block content %}
+<div class="game-container">
+    <div class="game-header">
+        <h2>Game in Progress</h2>
+        <div class="game-info">
+            <span class="difficulty-badge difficulty-{{ difficulty }}">
+                Difficulty: {{ difficulty.title() }}
+            </span>
+            <span id="status-message" class="status-message">Your turn! (X)</span>
+        </div>
+    </div>
+
+    <div class="game-board" id="game-board">
+        {% for row_idx in range(3) %}
+            {% for col_idx in range(3) %}
+                <div class="cell"
+                     data-x="{{ col_idx }}"
+                     data-y="{{ row_idx }}"
+                     onclick="makeMove({{ col_idx }}, {{ row_idx }})">
+                    {% if board[row_idx][col_idx] != '.' %}
+                        <span class="mark mark-{{ board[row_idx][col_idx] }}">
+                            {{ board[row_idx][col_idx] }}
+                        </span>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        {% endfor %}
+    </div>
+
+    <div class="game-actions">
+        <a href="/" class="btn btn-secondary">New Game</a>
+        <a href="/games/{{ game_id }}/moves" class="btn btn-info">View Moves</a>
+    </div>
+
+    <div class="cheat-panel">
+        <h3>🎮 Cheat Menu</h3>
+        <div class="cheat-buttons">
+            <button onclick="useCheat('hint')" class="btn btn-cheat btn-hint" id="hint-btn">
+                💡 Get Hint
+            </button>
+            <button onclick="useCheat('undo')" class="btn btn-cheat btn-undo" id="undo-btn">
+                ⏪ Undo Move
+            </button>
+            <button onclick="useCheat('god_mode')" class="btn btn-cheat btn-godmode" id="godmode-btn">
+                ⚡ Toggle God Mode
+            </button>
+        </div>
+        <div id="cheat-message" class="cheat-message"></div>
+        <div class="cheat-stats">
+            <small>God Mode: <span id="godmode-status">OFF</span></small>
+        </div>
+    </div>
+
+    <div class="game-stats">
+        <h3>Game Details</h3>
+        <p><strong>Game ID:</strong> <code>{{ game_id }}</code></p>
+        <p><strong>Status:</strong> <span id="game-status">{{ status }}</span></p>
+        <p><strong>Moves Made:</strong> <span id="move-count">{{ move_count }}</span></p>
+    </div>
+</div>
+
+<script>
+    const gameId = "{{ game_id }}";
+    const difficulty = "{{ difficulty }}";
+    let gameOver = "{{ status }}" !== "in_progress";
+
+    async function makeMove(x, y) {
+        if (gameOver) {
+            alert("Game is over! Start a new game.");
+            return;
+        }
+
+        const cell = document.querySelector(`[data-x="${x}"][data-y="${y}"]`);
+        if (cell.querySelector('.mark')) {
+            alert("This cell is already taken!");
+            return;
+        }
+
+        // Disable all cells while processing
+        document.querySelectorAll('.cell').forEach(c => c.style.pointerEvents = 'none');
+        document.getElementById('status-message').textContent = "Computer is thinking...";
+
+        try {
+            const response = await fetch(`/api/games/${gameId}/moves`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ x: x, y: y })
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                alert(`Error: ${error.detail}`);
+                document.querySelectorAll('.cell').forEach(c => c.style.pointerEvents = 'auto');
+                return;
+            }
+
+            const data = await response.json();
+
+            // Update board
+            updateBoard(data.board);
+
+            // Update status
+            const statusEl = document.getElementById('status-message');
+            const gameStatusEl = document.getElementById('game-status');
+
+            if (data.status === 'won_x') {
+                statusEl.textContent = "🎉 You won!";
+                statusEl.className = 'status-message status-win';
+                gameOver = true;
+            } else if (data.status === 'won_o') {
+                statusEl.textContent = "😔 Computer won!";
+                statusEl.className = 'status-message status-lose';
+                gameOver = true;
+            } else if (data.status === 'draw') {
+                statusEl.textContent = "🤝 It's a draw!";
+                statusEl.className = 'status-message status-draw';
+                gameOver = true;
+            } else {
+                statusEl.textContent = "Your turn! (X)";
+                statusEl.className = 'status-message';
+            }
+
+            gameStatusEl.textContent = data.status.replace('_', ' ');
+
+            // Re-enable cells if game not over
+            if (!gameOver) {
+                document.querySelectorAll('.cell').forEach(c => c.style.pointerEvents = 'auto');
+            }
+
+        } catch (error) {
+            console.error('Error making move:', error);
+            alert('Failed to make move. Please try again.');
+            document.querySelectorAll('.cell').forEach(c => c.style.pointerEvents = 'auto');
+            document.getElementById('status-message').textContent = "Your turn! (X)";
+        }
+    }
+
+    function updateBoard(board) {
+        for (let y = 0; y < 3; y++) {
+            for (let x = 0; x < 3; x++) {
+                const cell = document.querySelector(`[data-x="${x}"][data-y="${y}"]`);
+                const mark = board[y][x];
+
+                if (mark !== '.' && !cell.querySelector('.mark')) {
+                    const markSpan = document.createElement('span');
+                    markSpan.className = `mark mark-${mark}`;
+                    markSpan.textContent = mark;
+                    cell.appendChild(markSpan);
+
+                    // Add animation
+                    markSpan.style.animation = 'popIn 0.3s ease-out';
+                }
+            }
+        }
+    }
+
+    let godModeEnabled = false;
+
+    async function useCheat(cheatType) {
+        if (gameOver && cheatType !== 'god_mode') {
+            alert("Game is over! Start a new game.");
+            return;
+        }
+
+        const cheatMessage = document.getElementById('cheat-message');
+        cheatMessage.textContent = '';
+
+        try {
+            const response = await fetch(`/api/games/${gameId}/cheat`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ cheat_type: cheatType })
+            });
+
+            if (!response.ok) {
+                const error = await response.json();
+                cheatMessage.textContent = `❌ ${error.detail}`;
+                cheatMessage.style.color = '#dc3545';
+                return;
+            }
+
+            const data = await response.json();
+
+            if (cheatType === 'god_mode') {
+                godModeEnabled = !godModeEnabled;
+                document.getElementById('godmode-status').textContent = godModeEnabled ? 'ON ⚡' : 'OFF';
+                document.getElementById('godmode-btn').style.background =
+                    godModeEnabled ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : '';
+                cheatMessage.textContent = data.message;
+                cheatMessage.style.color = '#28a745';
+            } else if (cheatType === 'hint') {
+                cheatMessage.textContent = data.message;
+                cheatMessage.style.color = '#ffc107';
+            } else if (cheatType === 'undo') {
+                updateBoard(data.board);
+                // Clear cells that should be empty
+                for (let y = 0; y < 3; y++) {
+                    for (let x = 0; x < 3; x++) {
+                        const cell = document.querySelector(`[data-x="${x}"][data-y="${y}"]`);
+                        const mark = data.board[y][x];
+                        if (mark === '.') {
+                            cell.innerHTML = '';
+                        }
+                    }
+                }
+                cheatMessage.textContent = data.message;
+                cheatMessage.style.color = '#17a2b8';
+                gameOver = false;
+                document.querySelectorAll('.cell').forEach(c => c.style.pointerEvents = 'auto');
+                document.getElementById('status-message').textContent = "Your turn! (X)";
+            }
+
+        } catch (error) {
+            console.error('Error using cheat:', error);
+            cheatMessage.textContent = '❌ Failed to use cheat. Please try again.';
+            cheatMessage.style.color = '#dc3545';
+        }
+    }
+</script>
+{% endblock %}
