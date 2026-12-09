@@ -1,18 +1,13 @@
-"""Core game logic for Tic-Tac-Toe.
-
-Optimized for Python 3.13+ with native type unions.
-JIT compilation may improve Minimax performance by 15-20%.
-"""
+"""Core game logic for Tic-Tac-Toe."""
 
 from __future__ import annotations
 
 import random
-from typing import Optional
 
-from src.models import Board, Player
+from src.models import Board, Difficulty, Player
 
 
-def check_winner(board: Board) -> Optional[Player]:
+def check_winner(board: Board) -> Player | None:
     """
     Check if there's a winner on the board.
 
@@ -127,7 +122,7 @@ def get_empty_positions(board: Board) -> list[tuple[int, int]]:
     return empty_positions
 
 
-def get_computer_move(board: Board, difficulty: str = "easy") -> Optional[tuple[int, int]]:
+def get_computer_move(board: Board, difficulty: Difficulty = "easy") -> tuple[int, int] | None:
     """
     Generate a computer move based on difficulty level.
 
@@ -157,7 +152,7 @@ def _easy_ai(empty_positions: list[tuple[int, int]]) -> tuple[int, int]:
     return random.choice(empty_positions)
 
 
-def _find_winning_move(board: Board, player: Player) -> Optional[tuple[int, int]]:
+def _find_winning_move(board: Board, player: Player) -> tuple[int, int] | None:
     """Find a move that would win the game for the given player."""
     empty = get_empty_positions(board)
 
@@ -215,7 +210,7 @@ def _normal_ai(board: Board, player: Player) -> tuple[int, int]:
     return random.choice(empty)
 
 
-def _hard_ai(board: Board, player: Player) -> tuple[int, int]:
+def _hard_ai(board: Board, player: Player) -> tuple[int, int] | None:
     """
     Hard AI: Perfect play using Minimax algorithm with alpha-beta pruning.
 
@@ -237,7 +232,7 @@ def _hard_ai(board: Board, player: Player) -> tuple[int, int]:
             best_score = score
             best_move = (x, y)
 
-    return best_move if best_move else get_empty_positions(board)[0]
+    return best_move
 
 
 def _minimax(
@@ -339,7 +334,7 @@ def create_empty_board() -> Board:
     return [[".", ".", "."], [".", ".", "."], [".", ".", "."]]
 
 
-def get_hint(board: Board, player: Player) -> Optional[tuple[int, int]]:
+def get_hint(board: Board, player: Player) -> tuple[int, int] | None:
     """
     Get a hint for the best move using minimax algorithm.
 
@@ -351,19 +346,3 @@ def get_hint(board: Board, player: Player) -> Optional[tuple[int, int]]:
         (x, y) tuple for best move, or None if board is full
     """
     return _hard_ai(board, player)
-
-
-def undo_last_moves(board: Board, moves_to_undo: int = 2) -> Board:
-    """
-    Undo the last N moves from the board.
-
-    Args:
-        board: Current game board
-        moves_to_undo: Number of moves to undo (default 2: player + computer)
-
-    Returns:
-        Board with moves undone
-    """
-    # This is a placeholder - actual implementation requires move history
-    # The API will handle this by reconstructing from move history
-    return board

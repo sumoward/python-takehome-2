@@ -22,22 +22,23 @@
                 <tbody>
                     {% for game in games %}
                     <tr>
-                        <td><code>{{ game.id[:8] }}...</code></td>
+                        <td><code>{{ (game.id | string)[:8] }}...</code></td>
                         <td>
                             <span class="status-badge status-{{ game.status.value.replace('_', '-') }}">
                                 {{ game.status.value.replace('_', ' ').title() }}
                             </span>
                         </td>
                         <td>
-                            {% if game.winner %}
-                                <span class="winner-badge">{{ game.winner }}</span>
+                            {% if game.status.value in ('won_x', 'won_o') %}
+                                <span class="winner-badge">{{ game.status.value[-1] | upper }}</span>
                             {% else %}
                                 <span class="no-winner">-</span>
                             {% endif %}
                         </td>
-                        <td>{{ game.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>{{ game.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</td>
                         <td>
-                            <a href="/api/games/{{ game.id }}/moves" class="btn-sm btn-info">View Moves</a>
+                            <a href="{{ url_for('play_game', game_id=game.id) }}" class="btn-sm">Board</a>
+                            <a href="{{ url_for('get_game_moves', game_id=game.id) }}" class="btn-sm btn-info">View Moves</a>
                         </td>
                     </tr>
                     {% endfor %}

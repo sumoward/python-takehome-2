@@ -1,19 +1,16 @@
-"""Data models for Tic-Tac-Toe game.
-
-Requires Python 3.13+ for native type union syntax.
-"""
+"""Data models for Tic-Tac-Toe game."""
 
 from __future__ import annotations
 
-from datetime import datetime
-from enum import Enum
-from typing import Literal, Optional
+from datetime import UTC, datetime
+from enum import StrEnum
+from typing import Literal
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class GameStatus(str, Enum):
+class GameStatus(StrEnum):
     """Possible game states."""
 
     IN_PROGRESS = "in_progress"
@@ -22,11 +19,14 @@ class GameStatus(str, Enum):
     DRAW = "draw"
 
 
-# Type aliases using Python 3.13 native syntax
 Player = Literal["X", "O"]
 Cell = Literal["X", "O", "."]
 Board = list[list[Cell]]
 Difficulty = Literal["easy", "normal", "hard"]
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
 
 
 class Move(BaseModel):
@@ -41,7 +41,7 @@ class Move(BaseModel):
                 "x": 1,
                 "y": 1,
                 "move_number": 1,
-                "created_at": "2026-01-07T12:00:00",
+                "created_at": "2026-01-07T12:00:00Z",
             }
         }
     )
@@ -52,7 +52,7 @@ class Move(BaseModel):
     x: int = Field(ge=0, le=2, description="X coordinate (0-2)")
     y: int = Field(ge=0, le=2, description="Y coordinate (0-2)")
     move_number: int = Field(ge=1, description="Sequential move number")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utc_now)
 
 
 class MoveRequest(BaseModel):
@@ -60,8 +60,8 @@ class MoveRequest(BaseModel):
 
     model_config = ConfigDict(json_schema_extra={"example": {"x": 1, "y": 1}})
 
-    x: int = Field(ge=0, le=2, description="X coordinate (0-2)")
-    y: int = Field(ge=0, le=2, description="Y coordinate (0-2)")
+    x: int = Field(strict=True, ge=0, le=2, description="X coordinate (0-2)")
+    y: int = Field(strict=True, ge=0, le=2, description="Y coordinate (0-2)")
 
 
 class Game(BaseModel):
@@ -73,8 +73,8 @@ class Game(BaseModel):
                 "id": "123e4567-e89b-12d3-a456-426614174000",
                 "board": [["X", ".", "."], [".", "O", "."], [".", ".", "."]],
                 "status": "in_progress",
-                "created_at": "2026-01-07T12:00:00",
-                "updated_at": "2026-01-07T12:01:00",
+                "created_at": "2026-01-07T12:00:00Z",
+                "updated_at": "2026-01-07T12:01:00Z",
             }
         }
     )
@@ -85,8 +85,8 @@ class Game(BaseModel):
     )
     status: GameStatus = GameStatus.IN_PROGRESS
     difficulty: Difficulty = "easy"
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utc_now)
+    updated_at: datetime = Field(default_factory=utc_now)
     # Cheat system
     cheats_enabled: bool = False
     god_mode: bool = False  # Player cannot lose
@@ -110,7 +110,7 @@ class GameResponse(BaseModel):
                     "x": 1,
                     "y": 1,
                     "move_number": 2,
-                    "created_at": "2026-01-07T12:00:00",
+                    "created_at": "2026-01-07T12:00:00Z",
                 },
                 "winner": None,
                 "message": None,
@@ -121,9 +121,9 @@ class GameResponse(BaseModel):
     game_id: UUID
     board: Board
     status: GameStatus
-    last_move: Optional[Move] = None
-    winner: Optional[Player] = None
-    message: Optional[str] = None
+    last_move: Move | None = None
+    winner: Player | None = None
+    message: str | None = None
 
 
 class GameListItem(BaseModel):
@@ -134,8 +134,8 @@ class GameListItem(BaseModel):
             "example": {
                 "id": "123e4567-e89b-12d3-a456-426614174000",
                 "status": "won_x",
-                "created_at": "2026-01-07T12:00:00",
-                "updated_at": "2026-01-07T12:05:00",
+                "created_at": "2026-01-07T12:00:00Z",
+                "updated_at": "2026-01-07T12:05:00Z",
                 "winner": "X",
             }
         }
@@ -145,7 +145,7 @@ class GameListItem(BaseModel):
     status: GameStatus
     created_at: datetime
     updated_at: datetime
-    winner: Optional[Player] = None
+    winner: Player | None = None
 
 
 class Scoreboard(BaseModel):

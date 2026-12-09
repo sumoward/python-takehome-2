@@ -8,11 +8,17 @@ from src.game_logic import (
     create_empty_board,
     get_computer_move,
     get_empty_positions,
+    get_hint,
     is_board_full,
     is_draw,
     is_valid_move,
     make_move,
 )
+
+
+def test_no_hint_on_full_board() -> None:
+    board = [["X", "O", "X"], ["O", "X", "X"], ["O", "X", "O"]]
+    assert get_hint(board, "O") is None
 
 
 class TestCheckWinner:

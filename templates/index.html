@@ -52,7 +52,7 @@
 
 <div class="game-setup">
     <h3>Start a New Game</h3>
-    <form action="/play" method="get" class="difficulty-form">
+    <form action="{{ url_for('start_game') }}" method="post" class="difficulty-form">
         <div class="form-group">
             <label for="difficulty">Choose Difficulty:</label>
             <select name="difficulty" id="difficulty" class="difficulty-select">

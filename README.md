@@ -1,70 +1,49 @@
-# Ethyca Technical Challenge -- Open Source Engineer (Python)
+# Tic-Tac-Toe API
 
-## User Story
-As a keen noughts and crosses (/tic-tac-toe) player (and aspiring champion), I need a web service that allows me to play against a computer via a REST API. The API must allow me to create a new game, make the next move in a game, and list all games previously played.
+Play noughts and crosses against the computer in your browser or through a FastAPI REST API. You play **X** and go first. Choose **easy** for random moves, **normal** for a tactical opponent, or **hard** for optimal play using minimax. The browser also offers hints, undo, and an optional god mode that turns a loss into a draw.
 
-### Noughts and Crosses (Tic-tac-toe)
-Tic-tac-toe (American English), noughts and crosses (British English) is a game for two players, X and O, who take turns marking the spaces in a 3×3 grid. The player who succeeds in placing three of their marks in a diagonal, horizontal, or vertical row is the winner. ~It is a solved game with a forced draw assuming best play from both players.~
+## Run locally
 
-An example game series can be represented as:
-```
-# A blank board
-[
-    [".", ".", "."],
-    [".", ".", "."],
-    [".", ".", "."],
-]
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run these commands from the checkout. uv can provision Python and installs the exact versions in `uv.lock`; CI tests Python 3.13 and 3.14.
 
-# First move
-[
-    [".", ".", "."],
-    [".", "X", "."],
-    [".", ".", "."],
-]
-
-# Second move
-[
-    [".", ".", "."],
-    [".", "X", "."],
-    [".", ".", "O"],
-]
-
-# Third move
-[
-    [".", ".", "X"],
-    [".", "X", "."],
-    ["O", ".", "O"],
-]
-
-...and so forth
+```sh
+uv sync --locked --python 3.13
+uv run --locked uvicorn src.main:app --host 127.0.0.1 --port 8000
 ```
 
-## Your Task
-Use Python (any flavour) to develop a REST API that:
-- Allows me to create a new game of Noughts and Crosses, and returns the game ID.
-- Allows me to make the next move by specifying the co-ordinates I wish to move on. e.g. `{"x": 1, "y": 1}` would denote a move to the middle square by the requesting player, and returns the new state of the board _after_ the computer has made its move in turn. __Note: There is no need to create an AI opponent, random moves are fine__
-- Allows me to view all moves in a game, chronologically ordered.
-- Allows me to view all games I have played, chronologically ordered.
-- Surprise us! Use your inherent style and panache to sprinkle that extra bit of gee-whizz atop your solution.
+Open [the game](http://127.0.0.1:8000/), [Swagger UI](http://127.0.0.1:8000/docs), or [ReDoc](http://127.0.0.1:8000/redoc). The browser's **All Games** page lets you revisit boards and inspect move history.
 
+## REST examples
 
-## Notes
-- Please work independently without code review by others.
-- It's our intention that you spend between 3 and 4 hours on this task.
-- This challenge is deliberately vague on detail to give candidates the opportunity for a wide range of solutions. That being said, feel free to reach out and ask questions as needed.
-- There is no 100% correct solution, be creative! We are just as interested in your approach to problem solving as we are in your actual solution.
-- Remember that we'll schedule a debrief interview with you afterwards to discuss the code and ask questions, so you'll be able to explain what you've done!
-- Code style, comments, and general code hygiene matter despite this being a test!
+```sh
+# Copy the returned game_id into the next command.
+curl -X POST 'http://127.0.0.1:8000/api/games?difficulty=normal'
 
+curl -X POST 'http://127.0.0.1:8000/api/games/<game_id>/moves' \
+  -H 'Content-Type: application/json' -d '{"x":1,"y":1}'
+```
 
-## Delivery
-- Once completed, please create a README file describing:
-  - How to run your project (or where it is hosted),
-  - How much time you spent building the project,
-  - Any assumptions you made,
-  - Any trade-offs you made,
-  - Any special/unique features you added,
-  - Anything else you want us to know about,
-  - Any feedback you have on this technical challenge -- we care deeply about our hiring process here at Ethyca, and about the engineers who go through it (that's you!) -- we wholeheartedly promise any feedback will be met with a warm thank you!
-- The assignment can be published and shared with us via any code sharing platform such as Github, Gitlab, or sent as a .zip file to the Ethyca employee who sent you this task.
-- We'll review your submission in advance of your debrief interview, and look forward to talking to you about it!
+`x` is the column and `y` the row, both zero-based JSON integers. Each valid move returns the board after the computer's reply, unless your move already ended the game. Empty cells are represented by `.`.
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /api/games` | Start a game; optional `difficulty=easy\|normal\|hard` |
+| `GET /api/games` | List games oldest first |
+| `GET /api/games/{id}` | Read the current game |
+| `POST /api/games/{id}/moves` | Make a move |
+| `GET /api/games/{id}/moves` | List moves in turn order |
+| `POST /api/games/{id}/cheat` | On an active game, send `{"cheat_type":"hint"}`, `undo`, or `god_mode` |
+| `GET /api/games/scoreboard` | Read shared game and cheat totals |
+| `GET /health` | Check that the process responds |
+
+## Check your changes
+
+```sh
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked pytest --cov-fail-under=85
+```
+
+The app is a local demo: games, move history, and scores are process-local, shared between visitors, and lost on restart. Run a single worker, keep the default loopback bind, and don't expose it publicly without authentication, quotas, and persistent storage. Cross-origin access is not enabled. The scoreboard's win rate is wins divided by all games started, including games still in progress.
+
+See the [original challenge](docs/original-challenge.md) and the [historical submission notes](PROJECT_README.md) for project background and trade-offs.

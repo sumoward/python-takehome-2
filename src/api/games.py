@@ -1,18 +1,13 @@
-"""Game management endpoints.
+"""Game management endpoints."""
 
-Python 3.13+ optimized with native type unions.
-"""
-
-import logging
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
 
 from src.game_logic import board_to_string
-from src.models import Game, GameListItem, GameResponse, GameStatus
+from src.models import Difficulty, Game, GameListItem, GameResponse, GameStatus
 from src.storage import storage
 
-logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/games", tags=["games"])
 
 
@@ -27,22 +22,25 @@ async def create_game(difficulty: str = "easy") -> GameResponse:
     Returns:
         GameResponse with new game details
     """
-    logger.info(f"Creating new game with difficulty: {difficulty}")
-
-    if difficulty not in ["easy", "normal", "hard"]:
-        logger.warning(f"Invalid difficulty requested: {difficulty}")
-        raise HTTPException(status_code=400, detail="Invalid difficulty. Must be: easy, normal, or hard")
-
-    game = Game(difficulty=difficulty)
+    level: Difficulty
+    match difficulty:
+        case "easy" | "normal" | "hard":
+            level = difficulty
+        case _:
+            raise HTTPException(
+                status_code=400, detail="Invalid difficulty. Must be: easy, normal, or hard"
+            )
+    game = Game(difficulty=level)
     storage.create_game(game)
-
-    logger.info(f"Game created successfully: {game.id}")
 
     return GameResponse(
         game_id=game.id,
         board=game.board,
         status=game.status,
-        message=f"Game created! Difficulty: {difficulty}. You are X, make your move.\n\n{board_to_string(game.board)}",
+        message=(
+            f"Game created! Difficulty: {level}. You are X, make your move.\n\n"
+            f"{board_to_string(game.board)}"
+        ),
     )
 
 
