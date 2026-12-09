@@ -1,15 +1,10 @@
-"""In-memory storage for games and moves.
-
-Python 3.13+ native type hints for better performance.
-"""
+"""In-memory storage for games and moves."""
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Optional
 from uuid import UUID
 
-from src.models import Game, Move, Scoreboard, GameStatus
+from src.models import Game, GameStatus, Move, Scoreboard, utc_now
 
 
 class GameStorage:
@@ -34,7 +29,7 @@ class GameStorage:
         self._moves[game.id] = []
         return game
 
-    def get_game(self, game_id: UUID) -> Optional[Game]:
+    def get_game(self, game_id: UUID) -> Game | None:
         """
         Retrieve a game by ID.
 
@@ -61,7 +56,7 @@ class GameStorage:
         """
         if game.id not in self._games:
             raise KeyError(f"Game {game.id} not found")
-        game.updated_at = datetime.utcnow()
+        game.updated_at = utc_now()
         self._games[game.id] = game
         return game
 
@@ -115,6 +110,12 @@ class GameStorage:
         """Clear all stored data (useful for testing)."""
         self._games.clear()
         self._moves.clear()
+
+    def replace_moves(self, game_id: UUID, moves: list[Move]) -> None:
+        """Replace the history of an existing game."""
+        if game_id not in self._games:
+            raise KeyError(f"Game {game_id} not found")
+        self._moves[game_id] = moves.copy()
 
     def get_scoreboard(self) -> Scoreboard:
         """

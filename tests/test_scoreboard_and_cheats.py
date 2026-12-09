@@ -1,5 +1,6 @@
 """Integration tests for scoreboard and cheat system."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -22,6 +23,7 @@ class TestScoreboard:
     def test_scoreboard_after_one_game(self, client: TestClient) -> None:
         """Test scoreboard updates after completing one game."""
         import random
+
         random.seed(456)  # Make test deterministic
 
         # Create and play a game until it ends
@@ -73,9 +75,15 @@ class TestScoreboard:
         # Play moves to win - try to get three in a row
         # We'll keep trying different positions until we win
         possible_moves = [
-            (0, 0), (1, 0), (2, 0),  # Top row
-            (0, 1), (1, 1), (2, 1),  # Middle row
-            (0, 2), (1, 2), (2, 2),  # Bottom row
+            (0, 0),
+            (1, 0),
+            (2, 0),  # Top row
+            (0, 1),
+            (1, 1),
+            (2, 1),  # Middle row
+            (0, 2),
+            (1, 2),
+            (2, 2),  # Bottom row
         ]
 
         game_status = "in_progress"
@@ -138,10 +146,7 @@ class TestCheatSystem:
         game_id = game_response.json()["game_id"]
 
         # Use hint
-        cheat_response = client.post(
-            f"/api/games/{game_id}/cheat",
-            json={"cheat_type": "hint"}
-        )
+        cheat_response = client.post(f"/api/games/{game_id}/cheat", json={"cheat_type": "hint"})
         assert cheat_response.status_code == 200
         data = cheat_response.json()
         assert "message" in data
@@ -155,10 +160,7 @@ class TestCheatSystem:
         game_id = game_response.json()["game_id"]
 
         # Enable god mode
-        cheat_response = client.post(
-            f"/api/games/{game_id}/cheat",
-            json={"cheat_type": "god_mode"}
-        )
+        cheat_response = client.post(f"/api/games/{game_id}/cheat", json={"cheat_type": "god_mode"})
         assert cheat_response.status_code == 200
         data = cheat_response.json()
         assert "message" in data
@@ -167,14 +169,13 @@ class TestCheatSystem:
 
         # Disable god mode
         cheat_response2 = client.post(
-            f"/api/games/{game_id}/cheat",
-            json={"cheat_type": "god_mode"}
+            f"/api/games/{game_id}/cheat", json={"cheat_type": "god_mode"}
         )
         assert cheat_response2.status_code == 200
         data2 = cheat_response2.json()
         assert "DISABLED" in data2["message"]
 
-    def test_use_undo_cheat(self, client: TestClient) -> None:
+    def test_use_undo_cheat(self, client: TestClient, predictable_reply: None) -> None:
         """Test using undo cheat."""
         game_response = client.post("/api/games")
         game_id = game_response.json()["game_id"]
@@ -184,10 +185,7 @@ class TestCheatSystem:
         client.post(f"/api/games/{game_id}/moves", json={"x": 1, "y": 1})
 
         # Use undo
-        cheat_response = client.post(
-            f"/api/games/{game_id}/cheat",
-            json={"cheat_type": "undo"}
-        )
+        cheat_response = client.post(f"/api/games/{game_id}/cheat", json={"cheat_type": "undo"})
         assert cheat_response.status_code == 200
         data = cheat_response.json()
         assert "Undid" in data["message"]
@@ -197,6 +195,11 @@ class TestCheatSystem:
         filled_cells = sum(1 for row in board for cell in row if cell != ".")
         # After undo, should have 2 fewer marks (4 - 2 = 2)
         assert filled_cells == 2
+        moves = client.get(f"/api/games/{game_id}/moves").json()
+        assert [move["move_number"] for move in moves] == [1, 2]
+        assert client.post(f"/api/games/{game_id}/moves", json={"x": 1, "y": 1}).status_code == 200
+        moves = client.get(f"/api/games/{game_id}/moves").json()
+        assert [move["move_number"] for move in moves] == [1, 2, 3, 4]
 
     def test_undo_without_enough_moves(self, client: TestClient) -> None:
         """Test undo fails when not enough moves."""
@@ -204,10 +207,7 @@ class TestCheatSystem:
         game_id = game_response.json()["game_id"]
 
         # Try to undo without making moves
-        cheat_response = client.post(
-            f"/api/games/{game_id}/cheat",
-            json={"cheat_type": "undo"}
-        )
+        cheat_response = client.post(f"/api/games/{game_id}/cheat", json={"cheat_type": "undo"})
         assert cheat_response.status_code == 400
         assert "Not enough moves" in cheat_response.json()["detail"]
 
@@ -225,20 +225,14 @@ class TestCheatSystem:
                     break
 
         # Try to use hint on finished game
-        cheat_response = client.post(
-            f"/api/games/{game_id}/cheat",
-            json={"cheat_type": "hint"}
-        )
+        cheat_response = client.post(f"/api/games/{game_id}/cheat", json={"cheat_type": "hint"})
         assert cheat_response.status_code == 400
         assert "already over" in cheat_response.json()["detail"]
 
     def test_cheat_nonexistent_game(self, client: TestClient) -> None:
         """Test using cheat on non-existent game."""
         fake_id = "123e4567-e89b-12d3-a456-426614174000"
-        response = client.post(
-            f"/api/games/{fake_id}/cheat",
-            json={"cheat_type": "hint"}
-        )
+        response = client.post(f"/api/games/{fake_id}/cheat", json={"cheat_type": "hint"})
         assert response.status_code == 404
 
 
@@ -265,6 +259,7 @@ class TestCompleteGameWithScoreboard:
             {"x": 2, "y": 1},  # X
             {"x": 0, "y": 2},  # X
             {"x": 1, "y": 2},  # X
+            {"x": 2, "y": 2},  # X
         ]
 
         game_status = "in_progress"
@@ -294,7 +289,9 @@ class TestCompleteGameWithScoreboard:
         assert final_scoreboard["hints_used"] == initial_scoreboard["hints_used"]
         assert final_scoreboard["undos_used"] == initial_scoreboard["undos_used"]
 
-    def test_full_game_with_cheats_updates_scoreboard(self, client: TestClient) -> None:
+    def test_full_game_with_cheats_updates_scoreboard(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Test playing a full game with cheats and verifying scoreboard tracks cheat usage."""
         # Check initial scoreboard
         initial_scoreboard = client.get("/api/games/scoreboard").json()
@@ -302,6 +299,7 @@ class TestCompleteGameWithScoreboard:
         initial_undos = initial_scoreboard["undos_used"]
 
         # Create game
+        monkeypatch.setattr("src.game_logic.random.choice", lambda choices: choices[0])
         game_response = client.post("/api/games?difficulty=easy")
         game_id = game_response.json()["game_id"]
 
@@ -385,9 +383,12 @@ class TestCompleteGameWithScoreboard:
             # It should be either a win or a draw
             assert game_status in ["won_x", "draw"]
 
-    def test_multiple_games_with_mixed_cheat_usage(self, client: TestClient) -> None:
+    def test_multiple_games_with_mixed_cheat_usage(
+        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Test playing multiple games with different cheat usage patterns."""
         initial_scoreboard = client.get("/api/games/scoreboard").json()
+        monkeypatch.setattr("src.game_logic.random.choice", lambda choices: choices[0])
 
         # Game 1: No cheats
         game1 = client.post("/api/games?difficulty=easy").json()

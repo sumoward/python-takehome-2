@@ -1,5 +1,9 @@
 """Integration tests for API endpoints."""
 
+from datetime import UTC, datetime
+from uuid import uuid4
+
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -19,6 +23,58 @@ class TestRootEndpoints:
         data = response.json()
         assert "message" in data
         assert "docs" in data
+        assert data["version"] == client.get("/openapi.json").json()["info"]["version"]
+
+    def test_cross_origin_headers_not_enabled(self, client: TestClient) -> None:
+        response = client.get("/api/games", headers={"Origin": "https://example.org"})
+        assert response.status_code == 200
+        assert "access-control-allow-origin" not in response.headers
+
+
+def test_browser_game_is_created_by_post_and_survives_reload(client: TestClient) -> None:
+    assert client.get("/play").status_code == 405
+    started = client.post("/play", data={"difficulty": "normal"}, follow_redirects=False)
+    assert started.status_code == 303
+    path = started.headers["location"]
+    game_id = path.rsplit("/", 1)[-1]
+    moves_path = f"/api/games/{game_id}/moves"
+
+    initial = client.get(path)
+    assert initial.status_code == 200
+    assert 'id="move-count">0</span>' in initial.text
+    assert "Difficulty: Normal" in initial.text
+    assert f'href="http://testserver{moves_path}"' in initial.text
+
+    assert client.post(moves_path, json={"x": 0, "y": 0}).status_code == 200
+    assert (
+        client.post(f"/api/games/{game_id}/cheat", json={"cheat_type": "god_mode"}).status_code
+        == 200
+    )
+    reloaded = client.get(path)
+    assert reloaded.status_code == 200
+    assert 'id="move-count">2</span>' in reloaded.text
+    assert "let godModeEnabled = true;" in reloaded.text
+    history = client.get("/games")
+    assert history.status_code == 200
+    assert f'href="http://testserver{path}"' in history.text
+    assert [game["id"] for game in client.get("/api/games").json()] == [game_id]
+    assert client.get(f"/play/{uuid4()}").status_code == 404
+
+
+@pytest.mark.parametrize("coordinate", [True, "1", 1.0])
+def test_move_coordinates_must_be_json_integers(client: TestClient, coordinate: object) -> None:
+    game_id = client.post("/api/games").json()["game_id"]
+    moves_path = f"/api/games/{game_id}/moves"
+    assert client.post(moves_path, json={"x": coordinate, "y": 1}).status_code == 422
+    assert client.get(moves_path).json() == []
+
+
+def test_game_and_move_timestamps_include_utc(client: TestClient) -> None:
+    game_id = client.post("/api/games").json()["game_id"]
+    moved = client.post(f"/api/games/{game_id}/moves", json={"x": 0, "y": 0}).json()
+    created = client.get("/api/games").json()[0]
+    timestamps = [created["created_at"], created["updated_at"], moved["last_move"]["created_at"]]
+    assert all(datetime.fromisoformat(timestamp).tzinfo == UTC for timestamp in timestamps)
 
     def test_health_check(self, client: TestClient) -> None:
         """Test health check endpoint."""
@@ -159,6 +215,7 @@ class TestMakingMoves:
     def test_sequence_of_moves(self, client: TestClient) -> None:
         """Test making multiple moves in sequence."""
         import random
+
         random.seed(42)  # Make test deterministic
 
         game_response = client.post("/api/games")
@@ -184,7 +241,9 @@ class TestMakingMoves:
         assert empty_pos is not None, "Should have at least one empty position after first move"
 
         # Make second move in an empty position
-        response2 = client.post(f"/api/games/{game_id}/moves", json={"x": empty_pos[0], "y": empty_pos[1]})
+        response2 = client.post(
+            f"/api/games/{game_id}/moves", json={"x": empty_pos[0], "y": empty_pos[1]}
+        )
         assert response2.status_code == 200
 
         # Check board has accumulated moves
@@ -198,25 +257,25 @@ class TestMakingMoves:
 class TestWinConditions:
     """Tests for win detection."""
 
-    def test_player_wins_horizontal(self, client: TestClient) -> None:
+    def test_player_wins_horizontal(self, client: TestClient, predictable_reply: None) -> None:
         """Test player winning with horizontal line."""
         game_response = client.post("/api/games")
         game_id = game_response.json()["game_id"]
 
         # Player moves to win top row: X X X
-        # Computer will make random moves
         client.post(f"/api/games/{game_id}/moves", json={"x": 0, "y": 0})
         client.post(f"/api/games/{game_id}/moves", json={"x": 1, "y": 0})
         response = client.post(f"/api/games/{game_id}/moves", json={"x": 2, "y": 0})
 
         data = response.json()
-        # If player completed the row before computer won
-        if data["status"] == "won_x":
-            assert data["winner"] == "X"
+        assert data["status"] == "won_x"
+        assert data["winner"] == "X"
+        assert '<span class="winner-badge">X</span>' in client.get("/games").text
 
     def test_cannot_move_after_game_ends(self, client: TestClient) -> None:
         """Test that moves are rejected after game ends."""
         import random
+
         random.seed(123)  # Make test deterministic
 
         # Create a game and play until it ends
@@ -243,15 +302,28 @@ class TestWinConditions:
                 for i in range(3):
                     for j in range(3):
                         if board[i][j] == ".":
-                            last_response = client.post(f"/api/games/{game_id}/moves", json={"x": i, "y": j})
-                            if last_response.status_code == 200 and last_response.json()["status"] != "in_progress":
+                            last_response = client.post(
+                                f"/api/games/{game_id}/moves", json={"x": i, "y": j}
+                            )
+                            if (
+                                last_response.status_code == 200
+                                and last_response.json()["status"] != "in_progress"
+                            ):
                                 break
                             break
-                    if last_response and last_response.status_code == 200 and last_response.json()["status"] != "in_progress":
+                    if (
+                        last_response
+                        and last_response.status_code == 200
+                        and last_response.json()["status"] != "in_progress"
+                    ):
                         break
 
         # If game ended, try another move
-        if last_response and last_response.status_code == 200 and last_response.json()["status"] != "in_progress":
+        if (
+            last_response
+            and last_response.status_code == 200
+            and last_response.json()["status"] != "in_progress"
+        ):
             response = client.post(f"/api/games/{game_id}/moves", json={"x": 0, "y": 1})
             assert response.status_code == 400
 

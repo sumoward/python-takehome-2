@@ -5,9 +5,7 @@ in the default web browser.
 """
 
 import sys
-import time
 import webbrowser
-from pathlib import Path
 from threading import Timer
 
 import uvicorn
@@ -20,7 +18,8 @@ def open_browser(url: str, delay: float = 1.5) -> None:
         url: The URL to open
         delay: Delay in seconds before opening the browser
     """
-    def _open():
+
+    def _open() -> None:
         print(f"\nOpening browser at {url}")
         webbrowser.open(url)
 

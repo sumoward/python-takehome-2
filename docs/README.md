@@ -1,5 +1,8 @@
 # Tic-Tac-Toe REST API - Problem Analysis
 
+> Historical design notes. Use the [current project README](../README.md) for
+> installation, API routes, and test commands.
+
 ## Problem Overview
 
 Build a REST API service that enables users to play Tic-Tac-Toe (Noughts and Crosses) against a computer opponent through HTTP endpoints.

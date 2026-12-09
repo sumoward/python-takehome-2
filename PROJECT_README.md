@@ -1,5 +1,8 @@
 # Tic-Tac-Toe REST API
 
+> Historical submission notes. For the current setup, routes, and test commands,
+> use the [project README](README.md).
+
 A modern, well-tested REST API for playing Tic-Tac-Toe (Noughts and Crosses) against a computer opponent, built with FastAPI.
 
 ## ⚡ Quick Start (TL;DR)

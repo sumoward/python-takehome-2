@@ -5,7 +5,7 @@
 {% block content %}
 <div class="game-container">
     <div class="game-header">
-        <h2>Game in Progress</h2>
+        <h2>Tic-Tac-Toe</h2>
         <div class="game-info">
             <span class="difficulty-badge difficulty-{{ difficulty }}">
                 Difficulty: {{ difficulty.title() }}
@@ -33,7 +33,7 @@
 
     <div class="game-actions">
         <a href="/" class="btn btn-secondary">New Game</a>
-        <a href="/games/{{ game_id }}/moves" class="btn btn-info">View Moves</a>
+        <a href="{{ url_for('get_game_moves', game_id=game_id) }}" class="btn btn-info">View Moves</a>
     </div>
 
     <div class="cheat-panel">
@@ -64,12 +64,36 @@
 </div>
 
 <script>
-    const gameId = "{{ game_id }}";
-    const difficulty = "{{ difficulty }}";
-    let gameOver = "{{ status }}" !== "in_progress";
+    const movesUrl = {{ url_for('make_player_move', game_id=game_id).path | tojson }};
+    const cheatUrl = {{ url_for('use_cheat', game_id=game_id).path | tojson }};
+    const statusEl = document.getElementById('status-message');
+    const cells = document.querySelectorAll('.cell');
+    let gameStatus = {{ status | tojson }};
+    let godModeEnabled = {{ god_mode | tojson }};
+    let busy = false;
+
+    function renderStatus() {
+        const labels = {
+            in_progress: ["Your turn! (X)", ""],
+            won_x: ["🎉 You won!", " status-win"],
+            won_o: ["😔 Computer won!", " status-lose"],
+            draw: ["🤝 It's a draw!", " status-draw"]
+        };
+        const [label, style] = labels[gameStatus];
+        statusEl.textContent = label;
+        statusEl.className = 'status-message' + style;
+        document.getElementById('game-status').textContent = gameStatus.replaceAll('_', ' ');
+    }
+
+    function renderGodMode() {
+        document.getElementById('godmode-status').textContent = godModeEnabled ? 'ON ⚡' : 'OFF';
+        document.getElementById('godmode-btn').style.background =
+            godModeEnabled ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : '';
+    }
 
     async function makeMove(x, y) {
-        if (gameOver) {
+        if (busy) return;
+        if (gameStatus !== 'in_progress') {
             alert("Game is over! Start a new game.");
             return;
         }
@@ -80,12 +104,11 @@
             return;
         }
 
-        // Disable all cells while processing
-        document.querySelectorAll('.cell').forEach(c => c.style.pointerEvents = 'none');
-        document.getElementById('status-message').textContent = "Computer is thinking...";
+        busy = true;
+        statusEl.textContent = "Computer is thinking...";
 
         try {
-            const response = await fetch(`/api/games/${gameId}/moves`, {
+            const response = await fetch(movesUrl, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -96,83 +119,57 @@
             if (!response.ok) {
                 const error = await response.json();
                 alert(`Error: ${error.detail}`);
-                document.querySelectorAll('.cell').forEach(c => c.style.pointerEvents = 'auto');
                 return;
             }
 
             const data = await response.json();
 
-            // Update board
             updateBoard(data.board);
-
-            // Update status
-            const statusEl = document.getElementById('status-message');
-            const gameStatusEl = document.getElementById('game-status');
-
-            if (data.status === 'won_x') {
-                statusEl.textContent = "🎉 You won!";
-                statusEl.className = 'status-message status-win';
-                gameOver = true;
-            } else if (data.status === 'won_o') {
-                statusEl.textContent = "😔 Computer won!";
-                statusEl.className = 'status-message status-lose';
-                gameOver = true;
-            } else if (data.status === 'draw') {
-                statusEl.textContent = "🤝 It's a draw!";
-                statusEl.className = 'status-message status-draw';
-                gameOver = true;
-            } else {
-                statusEl.textContent = "Your turn! (X)";
-                statusEl.className = 'status-message';
-            }
-
-            gameStatusEl.textContent = data.status.replace('_', ' ');
-
-            // Re-enable cells if game not over
-            if (!gameOver) {
-                document.querySelectorAll('.cell').forEach(c => c.style.pointerEvents = 'auto');
-            }
-
+            gameStatus = data.status;
         } catch (error) {
             console.error('Error making move:', error);
             alert('Failed to make move. Please try again.');
-            document.querySelectorAll('.cell').forEach(c => c.style.pointerEvents = 'auto');
-            document.getElementById('status-message').textContent = "Your turn! (X)";
+        } finally {
+            busy = false;
+            renderStatus();
         }
     }
 
     function updateBoard(board) {
-        for (let y = 0; y < 3; y++) {
-            for (let x = 0; x < 3; x++) {
-                const cell = document.querySelector(`[data-x="${x}"][data-y="${y}"]`);
-                const mark = board[y][x];
-
-                if (mark !== '.' && !cell.querySelector('.mark')) {
-                    const markSpan = document.createElement('span');
-                    markSpan.className = `mark mark-${mark}`;
-                    markSpan.textContent = mark;
-                    cell.appendChild(markSpan);
-
-                    // Add animation
-                    markSpan.style.animation = 'popIn 0.3s ease-out';
-                }
+        let moveCount = 0;
+        for (const cell of cells) {
+            const mark = board[cell.dataset.y][cell.dataset.x];
+            if (mark === '.') {
+                cell.replaceChildren();
+                continue;
             }
+            moveCount++;
+            if (cell.querySelector(`.mark-${mark}`)) continue;
+            const markSpan = document.createElement('span');
+            markSpan.className = `mark mark-${mark}`;
+            markSpan.textContent = mark;
+            markSpan.style.animation = 'popIn 0.3s ease-out';
+            cell.replaceChildren(markSpan);
         }
+        document.getElementById('move-count').textContent = moveCount;
     }
 
-    let godModeEnabled = false;
+    renderStatus();
+    renderGodMode();
 
     async function useCheat(cheatType) {
-        if (gameOver && cheatType !== 'god_mode') {
+        if (busy) return;
+        if (gameStatus !== 'in_progress') {
             alert("Game is over! Start a new game.");
             return;
         }
 
         const cheatMessage = document.getElementById('cheat-message');
         cheatMessage.textContent = '';
+        busy = true;
 
         try {
-            const response = await fetch(`/api/games/${gameId}/cheat`, {
+            const response = await fetch(cheatUrl, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -191,9 +188,7 @@
 
             if (cheatType === 'god_mode') {
                 godModeEnabled = !godModeEnabled;
-                document.getElementById('godmode-status').textContent = godModeEnabled ? 'ON ⚡' : 'OFF';
-                document.getElementById('godmode-btn').style.background =
-                    godModeEnabled ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : '';
+                renderGodMode();
                 cheatMessage.textContent = data.message;
                 cheatMessage.style.color = '#28a745';
             } else if (cheatType === 'hint') {
@@ -201,27 +196,18 @@
                 cheatMessage.style.color = '#ffc107';
             } else if (cheatType === 'undo') {
                 updateBoard(data.board);
-                // Clear cells that should be empty
-                for (let y = 0; y < 3; y++) {
-                    for (let x = 0; x < 3; x++) {
-                        const cell = document.querySelector(`[data-x="${x}"][data-y="${y}"]`);
-                        const mark = data.board[y][x];
-                        if (mark === '.') {
-                            cell.innerHTML = '';
-                        }
-                    }
-                }
+                gameStatus = data.status;
+                renderStatus();
                 cheatMessage.textContent = data.message;
                 cheatMessage.style.color = '#17a2b8';
-                gameOver = false;
-                document.querySelectorAll('.cell').forEach(c => c.style.pointerEvents = 'auto');
-                document.getElementById('status-message').textContent = "Your turn! (X)";
             }
 
         } catch (error) {
             console.error('Error using cheat:', error);
             cheatMessage.textContent = '❌ Failed to use cheat. Please try again.';
             cheatMessage.style.color = '#dc3545';
+        } finally {
+            busy = false;
         }
     }
 </script>

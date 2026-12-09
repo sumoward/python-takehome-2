@@ -1,6 +1,5 @@
 """Move management endpoints."""
 
-# Python 3.13+ uses native list type
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
@@ -129,7 +128,10 @@ async def make_player_move(game_id: UUID, move_request: MoveRequest) -> GameResp
                 board=game.board,
                 status=game.status,
                 last_move=computer_move,
-                message=f"God Mode saved you from defeat! Game ends in a draw.\n\n{board_to_string(game.board)}",
+                message=(
+                    "God Mode saved you from defeat! Game ends in a draw.\n\n"
+                    f"{board_to_string(game.board)}"
+                ),
             )
         else:
             game.status = GameStatus.WON_O

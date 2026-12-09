@@ -1,13 +1,4 @@
 repos:
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.1.15
-    hooks:
-      # Run the linter
-      - id: ruff
-        args: [--fix, --exit-non-zero-on-fix]
-      # Run the formatter
-      - id: ruff-format
-
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.5.0
     hooks:
@@ -20,9 +11,19 @@ repos:
 
   - repo: local
     hooks:
+      - id: ruff
+        name: Ruff lint
+        entry: uv run --locked ruff check
+        language: system
+        types: [python]
+      - id: ruff-format
+        name: Ruff format
+        entry: uv run --locked ruff format --check
+        language: system
+        types: [python]
       - id: pytest-coverage
         name: pytest with coverage check (85%)
-        entry: pytest
+        entry: uv run --locked pytest
         args: [--cov=src, --cov-fail-under=85, --cov-report=term-missing:skip-covered, -q]
         language: system
         pass_filenames: false
