@@ -46,4 +46,4 @@ uv run --locked pytest --cov-fail-under=85
 
 The app is a local demo: games, move history, and scores are process-local, shared between visitors, and lost on restart. Run a single worker, keep the default loopback bind, and don't expose it publicly without authentication, quotas, and persistent storage. Cross-origin access is not enabled. The scoreboard's win rate is wins divided by all games started, including games still in progress.
 
-See the [original challenge](docs/original-challenge.md) and the [historical submission notes](PROJECT_README.md) for project background and trade-offs.
+See the [original challenge](docs/original-challenge.md), the [historical submission notes](PROJECT_README.md), and the [solution wiki & lessons learned](wiki/Home.md) ([Lessons Learned](wiki/Lessons-Learned.md)) for project background and trade-offs.
