@@ -1,5 +1,7 @@
 # Tic-Tac-Toe API
 
+[![CI](https://github.com/sumoward/python-takehome-2/actions/workflows/ci.yml/badge.svg)](https://github.com/sumoward/python-takehome-2/actions/workflows/ci.yml) [![FastAPI](https://img.shields.io/badge/FastAPI-Python-009688.svg)](pyproject.toml)
+
 Play noughts and crosses against the computer in your browser or through a FastAPI REST API. You play **X** and go first. Choose **easy** for random moves, **normal** for a tactical opponent, or **hard** for optimal play using minimax. The browser also offers hints, undo, and an optional god mode that turns a loss into a draw.
 
 ## Run locally
