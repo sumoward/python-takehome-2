@@ -49,3 +49,14 @@ uv run --locked pytest --cov-fail-under=85
 The app is a local demo: games, move history, and scores are process-local, shared between visitors, and lost on restart. Run a single worker, keep the default loopback bind, and don't expose it publicly without authentication, quotas, and persistent storage. Cross-origin access is not enabled. The scoreboard's win rate is wins divided by all games started, including games still in progress.
 
 See the [original challenge](docs/original-challenge.md), the [historical submission notes](PROJECT_README.md), and the [solution wiki & lessons learned](wiki/Home.md) ([Lessons Learned](wiki/Lessons-Learned.md)) for project background and trade-offs.
+
+## Documentation
+
+- Wiki: https://github.com/sumoward/python-takehome-2/wiki
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
+- Security: [SECURITY.md](SECURITY.md)
+- Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).
